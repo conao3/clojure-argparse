@@ -1,6 +1,8 @@
-# clojure-argparse
-
-A command-line argument parsing library for Clojure, inspired by Python's argparse.
+<p align="center"><img src="docs/assets/banner.png" alt="clojure-argparse: A Clojure library that parses command-line arguments, like Python's argparse" width="880"></p>
+<p align="center"><strong>A Clojure library that parses command-line arguments, like Python's argparse</strong></p>
+<p align="center"><a href="LICENSE"><img src="https://img.shields.io/github/license/conao3/clojure-argparse" alt="License"></a> <a href="https://github.com/conao3/clojure-argparse/stargazers"><img src="https://img.shields.io/github/stars/conao3/clojure-argparse?style=flat" alt="GitHub stars"></a></p>
+<p align="center"><a href="#installation">Installation</a> | <a href="#usage">Usage</a> | <a href="#api-reference">API Reference</a> | <a href="#license">License</a></p>
+<h1>clojure-argparse</h1>
 
 ## Overview
 
