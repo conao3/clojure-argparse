@@ -11,12 +11,12 @@ clojure-argparse provides a simple and flexible way to parse command-line argume
 ## Features
 
 - Short option parsing (`-x value`)
-- Long option parsing (`--foo value`)
+- Long options with separate or attached values (`--foo value` or `--foo=value`)
 - Multiple option strings per argument (`-v`, `--verbose`)
 - Custom destination keys for parsed values
-- Default value support
+- Defaults, fixed-size groups of values, and flags
 - Numeric argument handling (e.g., `-x -1` is parsed correctly)
-- Schema validation via Malli
+- Structured errors and function schemas for optional Malli instrumentation
 
 ## Requirements
 
@@ -108,6 +108,38 @@ Numeric values starting with a dash are handled correctly:
 ;; => {:x "-2.5"}
 ```
 
+### Attached Long Option Values
+
+Use `--option=value` to pass a value in the same argument. This is useful when the value starts with a dash or is empty. Only the first equals sign is a separator.
+
+```clojure
+(def parser (argparse/add-argument {} "--output"))
+
+(argparse/parse-args parser ["--output=-draft.txt"])
+;; => {:output "-draft.txt"}
+
+(argparse/parse-args parser ["--output="])
+;; => {:output ""}
+```
+
+### Fixed Arity, Actions, and Flags
+
+Omit `:nargs` for one string. Set it to a positive integer for a vector of that many strings, even when the count is one. An action can transform the string or vector before it is stored.
+
+```clojure
+(def parser
+  (-> {}
+      (argparse/add-argument "--count" :action parse-long)
+      (argparse/add-argument "--bounds" :nargs 2 :action #(mapv parse-long %))
+      (argparse/add-argument ["-v" "--verbose"] :nargs 0
+                             :default false :action (constantly true))))
+
+(argparse/parse-args parser ["--count=3" "--bounds" "-2" "5" "-v"])
+;; => {:count 3, :bounds [-2 5], :verbose true}
+```
+
+With `:nargs 0`, the option takes no value. The action is called without arguments, or the parser stores an empty vector if there is no action. Defaults are stored unchanged and do not run the action.
+
 ## API Reference
 
 ### add-argument
@@ -121,15 +153,16 @@ Adds an argument specification to the parser.
 **Parameters:**
 - `parser` - The parser map
 - `option-string` - A string or collection of strings defining the option (e.g., `"-x"` or `["-v" "--verbose"]`)
-- `:dest` - Keyword to use as the key in the result map (optional, inferred from option string)
+- `:dest` - Destination name as an unqualified keyword (optional, inferred from the first long alias or else the first short alias)
 - `:default` - Default value when the option is not provided (optional, defaults to `nil`)
-- `:action` - Function to apply to the parsed value (optional)
-- `:nargs` - Number of arguments to consume (optional)
+- `:action` - Callable to transform the parsed value, or a zero-argument callable when `:nargs` is 0 (optional)
+- `:nargs` - Non-negative integer number of arguments to consume (optional)
 
 ### parse-args
 
 ```clojure
 (parse-args parser args)
+(parse-args parser args initial-result)
 ```
 
 Parses the given arguments according to the parser specification.
@@ -137,8 +170,11 @@ Parses the given arguments according to the parser specification.
 **Parameters:**
 - `parser` - The parser map created with `add-argument`
 - `args` - A sequence of command-line argument strings
+- `initial-result` - An optional result map to use instead of the parser's defaults
 
-**Returns:** A map of destination keywords to parsed values.
+**Returns:** A map of destination keywords to parsed values. Repeated options overwrite the earlier value. Option names and aliases match exactly; positional arguments, abbreviated names, and combined short flags are not supported.
+
+**Errors:** Invalid input throws `ExceptionInfo` with a `:reason` in its data, such as `:unknown-option`, `:missing-value`, or `:unexpected-positional`.
 
 ## Development
 
@@ -151,11 +187,11 @@ clojure -M:test
 ### Building
 
 ```bash
-clojure -T:build
+clojure -T:build uberjar
 ```
 
 ## License
 
 Copyright (c) Naoya Yamashita
 
-This project is licensed under the terms of the MIT License.
+This project is licensed under the terms of the Apache License 2.0.
