@@ -103,3 +103,29 @@
              (error-data #(sut/add-argument {} "--option" :nargs nargs)))))
   (t/is (= {:reason :invalid-action :action 42}
            (error-data #(sut/add-argument {} "--option" :action 42)))))
+
+(t/deftest empty-parser-returns-a-map
+  (t/is (= {} (sut/parse-args {} [])))
+  (t/is (= {} (sut/parse-args nil nil))))
+
+(t/deftest options-without-an-inferable-destination
+  (doseq [option ["-" "--" ["-v" "--"]]]
+    (t/is (= {:reason :missing-dest :option-string option}
+             (error-data #(sut/add-argument {} option)))))
+  (t/is (= {:rest "value"}
+           (sut/parse-args (sut/add-argument {} "--" :dest :rest) ["--" "value"]))))
+
+(t/deftest shared-destination-defaults
+  (let [enable #(sut/add-argument % "--color" :nargs 0 :default true
+                                  :action (constantly true))
+        disable #(sut/add-argument % "--no-color" :nargs 0 :dest :color
+                                   :action (constantly false))]
+    (doseq [parser [(-> {} enable disable) (-> {} disable enable)]]
+      (t/is (= {:color true} (sut/parse-args parser [])))
+      (t/is (= {:color false} (sut/parse-args parser ["--no-color"])))
+      (t/is (= {:color true} (sut/parse-args parser ["--no-color" "--color"])))))
+  (t/is (= {:x nil}
+           (sut/parse-args (-> {}
+                               (sut/add-argument "-x" :default 1)
+                               (sut/add-argument "-y" :dest :x :default nil))
+                           []))))

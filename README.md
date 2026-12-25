@@ -153,8 +153,8 @@ Adds an argument specification to the parser.
 **Parameters:**
 - `parser` - The parser map
 - `option-string` - A string or collection of strings defining the option (e.g., `"-x"` or `["-v" "--verbose"]`)
-- `:dest` - Destination name as an unqualified keyword (optional, inferred from the first long alias or else the first short alias)
-- `:default` - Default value when the option is not provided (optional, defaults to `nil`)
+- `:dest` - Destination name as an unqualified keyword (optional, inferred from the first long alias or else the first short alias; required when that alias is only `-` or `--`)
+- `:default` - Default value when the option is not provided (optional, defaults to `nil`). When options share a destination, omitting `:default` keeps the default already registered, and the last explicit default wins
 - `:action` - Callable to transform the parsed value, or a zero-argument callable when `:nargs` is 0 (optional)
 - `:nargs` - Non-negative integer number of arguments to consume (optional)
 

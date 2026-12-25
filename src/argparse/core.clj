@@ -43,7 +43,7 @@
 (defn add-argument
   "Register an option string or aliases and its optional destination, default,
   action, and number of values. See parse-args for the value shapes."
-  [parser option-string & {:keys [action dest default nargs]}]
+  [parser option-string & {:keys [action dest default nargs] :as opts}]
   (let [options (cond
                   (string? option-string) [option-string]
                   (seqable? option-string) (seq option-string))]
@@ -57,16 +57,21 @@
     (when (and (some? action) (not (ifn? action)))
       (throw (ex-info "action must be callable"
                       {:reason :invalid-action :action action})))
-    (let [dest (keyword (or (some-> dest name)
-                            (some-> (find-if #(str/starts-with? % "--") options)
-                                    (subs 2))
-                            (subs (first options) 1)))
+    (let [dest-name (or (some-> dest name)
+                        (some-> (find-if #(str/starts-with? % "--") options)
+                                (subs 2))
+                        (subs (first options) 1))
+          _ (when (= "" dest-name)
+              (throw (ex-info "dest is required when the option string has no name"
+                              {:reason :missing-dest :option-string option-string})))
+          dest (keyword dest-name)
           argument (cond-> {:option-string (set options) :dest dest}
                      action (assoc :action action)
                      (some? nargs) (assoc :nargs nargs))]
-      (-> parser
-          (update :argument #(conj (vec %) argument))
-          (assoc-in [:default dest] default)))))
+      (cond-> (update parser :argument #(conj (vec %) argument))
+        (or (contains? opts :default)
+            (not (contains? (:default parser) dest)))
+        (assoc-in [:default dest] default)))))
 
 (defn- find-option [parser token]
   (find-if #((:option-string %) token) (:argument parser)))
@@ -103,7 +108,7 @@
   strings. With nargs 0, consume nothing and either invoke a nullary action
   or store an empty vector. Other actions receive the parsed string or vector."
   ([parser args]
-   (parse-args parser args (:default parser)))
+   (parse-args parser args (or (:default parser) {})))
   ([parser args res]
    (loop [remaining (seq args), result res]
      (if remaining
