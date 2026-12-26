@@ -1,0 +1,7 @@
+argparse.core/-main ([& args])
+argparse.core/add-argument ([parser option-string & {:keys [action dest default nargs], :as opts}])
+argparse.core/find-if ([pred lst])
+argparse.core/get-option-key ([arg])
+argparse.core/numeric? ([s])
+argparse.core/parse-args ([parser args] [parser args res])
+argparse.core/take! ([args n])

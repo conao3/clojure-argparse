@@ -1,0 +1,53 @@
+{
+  "base": "d596964720119494fb3cb735afe894ed32a26e9f",
+  "environment": "Codex Cloud, OpenJDK 21.0.13, Clojure CLI 1.12.8.1686, pre-resolved dependencies, fresh JVM per run",
+  "command": "clojure -M:test",
+  "runs": [
+    {
+      "seconds": 7.769062,
+      "exit": 0
+    },
+    {
+      "seconds": 8.36263,
+      "exit": 0
+    },
+    {
+      "seconds": 7.918278,
+      "exit": 0
+    },
+    {
+      "seconds": 7.097955,
+      "exit": 0
+    },
+    {
+      "seconds": 9.36892,
+      "exit": 0
+    },
+    {
+      "seconds": 7.598777,
+      "exit": 0
+    },
+    {
+      "seconds": 11.595462,
+      "exit": 0
+    },
+    {
+      "seconds": 10.051538,
+      "exit": 0
+    },
+    {
+      "seconds": 11.308594,
+      "exit": 0
+    },
+    {
+      "seconds": 9.043601,
+      "exit": 0
+    }
+  ],
+  "median_seconds": 8.7031155,
+  "tests_per_run": 10,
+  "assertions_per_run": 62,
+  "failures": 0,
+  "observed_flakes": 0,
+  "reference_test": "uv run --with pytest python -B -m pytest -p no:cacheprovider -q dev/test_refference.py (1 passed, exit 0)"
+}
