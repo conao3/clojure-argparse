@@ -38,6 +38,15 @@
       (t/is (= {:reason :unknown-option :option token}
                (error-data #(sut/parse-args parser [token "value"])))))))
 
+(t/deftest large-batch-option-lookup
+  (let [parser (-> (reduce sut/add-argument {} (map #(str "--o" %) (range 512)))
+                   (sut/add-argument ["--alias" "--o511"] :dest :later)
+                   (sut/add-argument "--o511=literal" :dest :exact))
+        argv (into (vec (repeat 128 "--o511=v")) ["--o511=literal" "value" "--alias=a"])
+        expected {:o511 "v" :exact "value" :later "a"}]
+    (t/is (= (merge (:default parser) expected) (sut/parse-args parser argv)))
+    (t/is (= expected (sut/parse-args parser argv {})))))
+
 (t/deftest single-values-and-diagnostics
   (let [parser (-> {}
                    (sut/add-argument "-x")
@@ -53,8 +62,9 @@
                             (sut/parse-args parser ["-x"])))
     (t/is (= {:reason :unexpected-positional :token "value"}
              (error-data #(sut/parse-args parser ["value"]))))
-    (t/is (= {:reason :invalid-token :option "-x" :token 123}
-             (error-data #(sut/parse-args parser ["-x" 123]))))))
+    (doseq [token [nil 123]]
+      (t/is (= {:reason :invalid-token :option "-x" :token token}
+               (error-data #(sut/parse-args parser ["-x" token])))))))
 
 (t/deftest attached-long-values
   (let [parser (-> {}
@@ -67,6 +77,8 @@
     (t/is (= "value" (:exact (sut/parse-args parser ["--output=literal" "value"]))))
     (t/is (= {:reason :missing-value :option "--pair" :expected 2 :received 1}
              (error-data #(sut/parse-args parser ["--pair=first" "--output=b"]))))
+    (t/is (= {:reason :invalid-token :option "--pair" :token nil}
+             (error-data #(sut/parse-args parser ["--pair=first" nil]))))
     (doseq [token ["--out=value" "-o=value"]]
       (t/is (= {:reason :unknown-option :option token}
                (error-data #(sut/parse-args parser [token])))))))
@@ -80,8 +92,8 @@
                                      :action (fn [] true))
                    (sut/add-argument "--empty" :nargs 0)
                    (sut/add-argument "--disabled" :action (constantly false))
-                   (sut/add-argument "--nil" :action (constantly nil)))]
-    (t/is (= {:count 15 :one nil :pair nil :verbose false :empty nil :disabled nil :nil nil}
+                   (sut/add-argument "--nil" :default :unset :action (constantly nil)))]
+    (t/is (= {:count 15 :one nil :pair nil :verbose false :empty nil :disabled nil :nil :unset}
              (sut/parse-args parser [])))
     (t/is (= {:count 42 :one ["one"] :pair [2 -3] :verbose true :empty []
               :disabled false :nil nil}

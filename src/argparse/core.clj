@@ -73,16 +73,23 @@
             (not (contains? (:default parser) dest)))
         (assoc-in [:default dest] default)))))
 
-(defn- find-option [parser token]
-  (find-if #((:option-string %) token) (:argument parser)))
+(defn- option-lookup [{:keys [argument]} args]
+  ;; Only pay for an index on large batches. Never realize a lazy argv to size it.
+  (if (and (vector? argument) (>= (count argument) 512)
+           (counted? args) (>= (count args) 128))
+    ;; Earlier registrations win when aliases overlap.
+    (into {} (for [arg (rseq argument)
+                   alias (:option-string arg)]
+               [alias arg]))
+    (fn [token] (some #(when ((:option-string %) token) %) argument))))
 
-(defn- match-option [parser token]
-  (or (when-let [argument (find-option parser token)]
+(defn- match-option [find-option token]
+  (or (when-let [argument (find-option token)]
         [argument token nil])
       (when (str/starts-with? token "--")
         (when-let [split (str/index-of token "=" 2)]
           (let [option (subs token 0 split)]
-            (when-let [argument (find-option parser option)]
+            (when-let [argument (find-option option)]
               [argument option (subs token (inc split))]))))))
 
 (defn- take-values [args values n option]
@@ -90,7 +97,7 @@
     (if (= (count values) n)
       [values args]
       (let [arg (first args)]
-        (when (or (nil? arg)
+        (when (or (empty? args)
                   (and (string? arg) (str/starts-with? arg "-") (not (numeric? arg))))
           (throw (ex-info (str "Argument is required: " option)
                           {:reason :missing-value
@@ -110,31 +117,32 @@
   ([parser args]
    (parse-args parser args (or (:default parser) {})))
   ([parser args res]
-   (loop [remaining (seq args), result res]
-     (if remaining
-       (let [[token & more] remaining]
-         (when-not (string? token)
-           (throw (ex-info "Expected an argument string"
-                           {:reason :invalid-token :token token})))
-         (when-not (str/starts-with? token "-")
-           (throw (ex-info (str "Unexpected positional argument: " token)
-                           {:reason :unexpected-positional :token token})))
-         (let [[{:keys [dest nargs action]} option attached]
-               (or (match-option parser token)
-                   (throw (ex-info (str "Invalid argument: " token)
-                                   {:reason :unknown-option :option token})))
-               n (or nargs 1)]
-           (when (and (zero? n) (some? attached))
-             (throw (ex-info (str "Option does not take a value: " option)
-                             {:reason :unexpected-value :option option})))
-           (let [[values remaining] (take-values more (if (nil? attached) [] [attached]) n option)
-                 value (if (nil? nargs) (first values) values)
-                 parsed (cond
-                          (nil? action) value
-                          (zero? n) (action)
-                          :else (action value))]
-             (recur (seq remaining) (assoc result dest parsed)))))
-       result))))
+   (let [find-option (option-lookup parser args)]
+     (loop [remaining (seq args), result res]
+       (if remaining
+         (let [[token & more] remaining]
+           (when-not (string? token)
+             (throw (ex-info "Expected an argument string"
+                             {:reason :invalid-token :token token})))
+           (when-not (str/starts-with? token "-")
+             (throw (ex-info (str "Unexpected positional argument: " token)
+                             {:reason :unexpected-positional :token token})))
+           (let [[{:keys [dest nargs action]} option attached]
+                 (or (match-option find-option token)
+                     (throw (ex-info (str "Invalid argument: " token)
+                                     {:reason :unknown-option :option token})))
+                 n (or nargs 1)]
+             (when (and (zero? n) (some? attached))
+               (throw (ex-info (str "Option does not take a value: " option)
+                               {:reason :unexpected-value :option option})))
+             (let [[values remaining] (take-values more (if (nil? attached) [] [attached]) n option)
+                   value (if (nil? nargs) (first values) values)
+                   parsed (cond
+                            (nil? action) value
+                            (zero? n) (action)
+                            :else (action value))]
+               (recur (seq remaining) (assoc result dest parsed)))))
+         result)))))
 
 (m/=> numeric? [:=> [:cat :string] :boolean])
 (m/=> find-if [:=> [:cat ifn? [:seqable :any]] :any])
